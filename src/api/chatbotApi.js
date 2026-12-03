@@ -58,6 +58,64 @@ async function chatbotRequest(endpoint, { keepSessionOnAuthError = false, ...opt
 
 
 // ==========================================
+// Voice (mic / speaker) - binary request or response, so not via chatbotRequest
+// ==========================================
+
+async function voiceFetch(endpoint, { headers = {}, ...options }) {
+    if (!API_BASE_URL) {
+        throw new Error("Chatbot API URL is not configured.");
+    }
+
+    const sessionId = localStorage.getItem("session_id");
+    if (!sessionId) {
+        throw new Error("Session ID missing. Please log in again.");
+    }
+
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers: { ...headers, "x-session-id": sessionId }
+    });
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 401 && data.force_logout) {
+            localStorage.clear();
+            window.location.href = "/login";
+            throw new Error("Your session has expired. Please log in again.");
+        }
+
+        throw new Error(data.message || data.error || `Voice request failed: ${response.status}`);
+    }
+
+    return response;
+}
+
+// Recorded audio (Blob) -> text of the question
+export async function transcribeAudio(audioBlob) {
+    const response = await voiceFetch("/voice/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": audioBlob.type || "audio/webm" },
+        body: audioBlob
+    });
+
+    const data = await response.json();
+    return data?.data?.text || "";
+}
+
+// Assistant reply text -> spoken audio (Blob, mp3)
+export async function fetchSpeech(text) {
+    const response = await voiceFetch("/voice/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text })
+    });
+
+    return response.blob();
+}
+
+
+// ==========================================
 // Employee APIs
 // ==========================================
 

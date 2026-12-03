@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { X, Send, Minus, Maximize2, Minimize2, FileText, FileSpreadsheet, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+    X, Send, Minus, Maximize2, Minimize2, FileText, FileSpreadsheet, Loader2,
+    Mic, Square, Volume2, VolumeX
+} from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { sendChatMessage, confirmWorkReport, exportChatData } from "../api/chatbotApi";
+import {
+    sendChatMessage,
+    confirmWorkReport,
+    exportChatData,
+    transcribeAudio,
+    fetchSpeech
+} from "../api/chatbotApi";
 import { downloadPdf, downloadExcel } from "../utils/chatExport";
 
 // Tailwind styling for markdown elements inside assistant bubbles
@@ -92,6 +101,24 @@ const WELCOME_MESSAGE = {
 
 const BRAND_GRADIENT = "linear-gradient(135deg, #7c3aed 0%, #2563eb 100%)";
 
+// Voice input
+const MAX_RECORDING_SECONDS = 60;
+const MIN_RECORDING_MS = 600;
+const SPEECH_PLAYBACK_RATE = 1.15; // read-aloud speed (1 = as generated)
+const RECORDING_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+
+const formatSeconds = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+const micErrorMessage = (err) => {
+    if (err?.name === "NotAllowedError" || err?.name === "SecurityError") {
+        return "Mic ki permission nahi mili. Browser ke address bar mein mic icon par click karke Allow karein.";
+    }
+    if (err?.name === "NotFoundError") {
+        return "Koi microphone nahi mila. Mic connect karke dobara try karein.";
+    }
+    return err?.message || "Mic shuru nahi ho paaya.";
+};
+
 // Colourful robot illustration (self-contained colours so it never blends into the page)
 const RobotAvatar = ({ size = 40 }) => (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
@@ -126,8 +153,24 @@ const ChatbotWidget = () => {
     const [pendingConfirmation, setPendingConfirmation] = useState(null);
     const [submitting, setSubmitting] = useState(false);
 
+    // Voice: mic recording + reading replies aloud
+    const [recording, setRecording] = useState(false);
+    const [recordSeconds, setRecordSeconds] = useState(0);
+    const [transcribing, setTranscribing] = useState(false);
+    const [speakingIndex, setSpeakingIndex] = useState(null);
+    const [speechLoadingIndex, setSpeechLoadingIndex] = useState(null);
+
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
+    const recorderRef = useRef(null);
+    const streamRef = useRef(null);
+    const chunksRef = useRef([]);
+    const recordStartRef = useRef(0);
+    const recordTimerRef = useRef(null);
+    const audioRef = useRef(null);
+    const audioUrlRef = useRef(null);
+    const speechCacheRef = useRef(new Map()); // reply text -> mp3 Blob (avoid paying twice)
+    const speakRequestRef = useRef(0);
 
     useEffect(() => {
         if (isOpen) {
@@ -147,12 +190,63 @@ const ChatbotWidget = () => {
         return () => window.removeEventListener("keydown", onKey);
     }, [isOpen]);
 
-    const handleSendMessage = async (e) => {
+    // ==========================================
+    // Speaker: read an assistant reply aloud
+    // ==========================================
+
+    const stopSpeaking = useCallback(() => {
+        speakRequestRef.current += 1; // cancels a reply that is still loading
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+        if (audioUrlRef.current) {
+            URL.revokeObjectURL(audioUrlRef.current);
+            audioUrlRef.current = null;
+        }
+        setSpeakingIndex(null);
+        setSpeechLoadingIndex(null);
+    }, []);
+
+    const speakMessage = useCallback(async (index, text) => {
+        stopSpeaking();
+        const requestId = speakRequestRef.current;
+        setSpeechLoadingIndex(index);
+
+        try {
+            let blob = speechCacheRef.current.get(text);
+            if (!blob) {
+                blob = await fetchSpeech(text);
+                speechCacheRef.current.set(text, blob);
+            }
+            if (requestId !== speakRequestRef.current) return; // stopped meanwhile
+
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.playbackRate = SPEECH_PLAYBACK_RATE; // pitch is kept, only faster
+            audioRef.current = audio;
+            audioUrlRef.current = url;
+            audio.onended = () => stopSpeaking();
+            audio.onerror = () => stopSpeaking();
+
+            setSpeechLoadingIndex(null);
+            setSpeakingIndex(index);
+            await audio.play();
+        } catch (err) {
+            if (requestId === speakRequestRef.current) {
+                stopSpeaking();
+                setError(err.message || "Jawab sunaya nahi ja saka.");
+            }
+        }
+    }, [stopSpeaking]);
+
+    const handleSendMessage = async (e, spokenQuestion = null) => {
         e?.preventDefault();
 
-        const question = input.trim();
+        const question = (spokenQuestion ?? input).trim();
         if (!question || loading || pendingConfirmation) return;
 
+        stopSpeaking();
         const updatedMessages = [...messages, { role: "user", content: question }];
 
         setMessages(updatedMessages);
@@ -193,12 +287,137 @@ const ChatbotWidget = () => {
                 { role: "assistant", content: aiReply, exportRequest }
             ]);
             setPendingConfirmation(confirmation);
+
+            // Asked by voice -> answer by voice as well.
+            if (spokenQuestion !== null) {
+                speakMessage(updatedMessages.length, aiReply);
+            }
         } catch (err) {
             setError(err.message || "Unable to connect to the chatbot.");
         } finally {
             setLoading(false);
         }
     };
+
+    const sendMessageRef = useRef(handleSendMessage);
+    sendMessageRef.current = handleSendMessage;
+
+    // ==========================================
+    // Mic: record -> transcribe -> send
+    // ==========================================
+
+    const releaseMic = () => {
+        clearInterval(recordTimerRef.current);
+        recordTimerRef.current = null;
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setRecording(false);
+    };
+
+    const stopRecording = () => {
+        const recorder = recorderRef.current;
+        if (recorder && recorder.state !== "inactive") {
+            recorder.stop(); // -> onstop
+        } else {
+            releaseMic();
+        }
+    };
+
+    const startRecording = async () => {
+        if (recording || transcribing || loading || pendingConfirmation) return;
+        setError("");
+        stopSpeaking();
+
+        if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
+            setError("Is browser mein voice support nahi hai, ya page https / localhost par nahi khula hai.");
+            return;
+        }
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mimeType = RECORDING_TYPES.find((t) => window.MediaRecorder.isTypeSupported?.(t));
+            const recorder = new window.MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+
+            chunksRef.current = [];
+            streamRef.current = stream;
+            recorderRef.current = recorder;
+
+            recorder.ondataavailable = (event) => {
+                if (event.data?.size > 0) chunksRef.current.push(event.data);
+            };
+
+            recorder.onstop = async () => {
+                const duration = Date.now() - recordStartRef.current;
+                const type = (recorder.mimeType || mimeType || "audio/webm").split(";")[0];
+                const blob = new Blob(chunksRef.current, { type });
+                chunksRef.current = [];
+                releaseMic();
+
+                if (duration < MIN_RECORDING_MS || blob.size < 1000) {
+                    setError("Recording bahut chhoti thi. Mic dabakar apna sawaal boliye, phir ■ dabaiye.");
+                    return;
+                }
+
+                setTranscribing(true);
+                try {
+                    const text = await transcribeAudio(blob);
+                    if (!text) throw new Error("Awaaz samajh nahi aayi. Kripya dobara boliye.");
+                    // Latest version, so it sees the current chat (not the one at record start).
+                    await sendMessageRef.current(null, text);
+                } catch (err) {
+                    setError(err.message || "Awaaz ko text mein badla nahi ja saka.");
+                } finally {
+                    setTranscribing(false);
+                }
+            };
+
+            recorder.start();
+            recordStartRef.current = Date.now();
+            setRecordSeconds(0);
+            setRecording(true);
+
+            recordTimerRef.current = setInterval(() => {
+                const seconds = Math.floor((Date.now() - recordStartRef.current) / 1000);
+                setRecordSeconds(seconds);
+                if (seconds >= MAX_RECORDING_SECONDS) stopRecording();
+            }, 250);
+        } catch (err) {
+            releaseMic();
+            setError(micErrorMessage(err));
+        }
+    };
+
+    // Drop a recording without sending it (popup closed / widget unmounted).
+    const discardRecording = () => {
+        const recorder = recorderRef.current;
+        if (recorder) {
+            recorder.onstop = null;
+            try {
+                if (recorder.state !== "inactive") recorder.stop();
+            } catch {
+                // already stopped
+            }
+        }
+        chunksRef.current = [];
+        releaseMic();
+    };
+
+    // Stop mic and audio when the popup closes or the widget unmounts.
+    useEffect(() => {
+        if (isOpen) return;
+        discardRecording();
+        stopSpeaking();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen]);
+
+    useEffect(() => () => {
+        const recorder = recorderRef.current;
+        if (recorder) recorder.onstop = null;
+        clearInterval(recordTimerRef.current);
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        stopSpeaking();
+    }, [stopSpeaking]);
 
     const handleConfirmReport = async () => {
         const token =
@@ -237,6 +456,8 @@ const ChatbotWidget = () => {
     };
 
     const handleClearChat = () => {
+        stopSpeaking();
+        speechCacheRef.current.clear();
         setMessages([WELCOME_MESSAGE]);
         setPendingConfirmation(null);
         setError("");
@@ -312,6 +533,34 @@ const ChatbotWidget = () => {
                                         {message.exportRequest && (
                                             <ExportButtons exportRequest={message.exportRequest} />
                                         )}
+                                        {index > 0 && (
+                                            <div className="mt-1.5 flex justify-end">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        speakingIndex === index || speechLoadingIndex === index
+                                                            ? stopSpeaking()
+                                                            : speakMessage(index, message.content)
+                                                    }
+                                                    className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                                                        speakingIndex === index
+                                                            ? "bg-indigo-100 text-indigo-700"
+                                                            : "text-gray-500 hover:bg-gray-100 hover:text-indigo-600"
+                                                    }`}
+                                                    aria-label={speakingIndex === index ? "Stop reading" : "Read aloud"}
+                                                    title={speakingIndex === index ? "Rokein" : "Jawab sunein"}
+                                                >
+                                                    {speechLoadingIndex === index ? (
+                                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                    ) : speakingIndex === index ? (
+                                                        <VolumeX className="w-3.5 h-3.5" />
+                                                    ) : (
+                                                        <Volume2 className="w-3.5 h-3.5" />
+                                                    )}
+                                                    {speakingIndex === index ? "Rokein" : "Sunein"}
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -374,14 +623,41 @@ const ChatbotWidget = () => {
                             placeholder={
                                 pendingConfirmation
                                     ? "Confirm or cancel the report above..."
-                                    : "Ask something..."
+                                    : recording
+                                        ? `Sun raha hoon... ${formatSeconds(recordSeconds)}  (bolna khatam karke ■ dabayein)`
+                                        : transcribing
+                                            ? "Awaaz ko text mein badal raha hoon..."
+                                            : "Ask something... ya mic dabakar boliye"
                             }
-                            disabled={loading || pendingConfirmation !== null}
-                            className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+                            disabled={loading || recording || transcribing || pendingConfirmation !== null}
+                            className={`flex-1 min-w-0 border rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 ${
+                                recording ? "border-red-300 placeholder:text-red-600" : "border-gray-300"
+                            }`}
                         />
                         <button
+                            type="button"
+                            onClick={recording ? stopRecording : startRecording}
+                            disabled={!recording && (loading || transcribing || pendingConfirmation !== null)}
+                            className={`relative px-3 rounded-xl text-white disabled:opacity-50 transition-colors ${
+                                recording ? "bg-red-600 hover:bg-red-700" : "bg-indigo-500 hover:bg-indigo-600"
+                            }`}
+                            aria-label={recording ? "Stop recording" : "Speak your question"}
+                            title={recording ? "Rokein aur bhejein" : "Bolkar poochein"}
+                        >
+                            {recording && (
+                                <span className="absolute inset-0 rounded-xl bg-red-500 animate-ping opacity-30" />
+                            )}
+                            {transcribing ? (
+                                <Loader2 className="w-4 h-4 animate-spin relative" />
+                            ) : recording ? (
+                                <Square className="w-4 h-4 relative fill-current" />
+                            ) : (
+                                <Mic className="w-4 h-4 relative" />
+                            )}
+                        </button>
+                        <button
                             type="submit"
-                            disabled={loading || !input.trim() || pendingConfirmation !== null}
+                            disabled={loading || recording || transcribing || !input.trim() || pendingConfirmation !== null}
                             className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-3 rounded-xl"
                             aria-label="Send"
                         >
