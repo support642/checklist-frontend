@@ -879,7 +879,7 @@ function AccountDataPage() {
         })
       );
 
-      await dispatch(updateMaintenance(submissionData));
+      await dispatch(updateMaintenance(submissionData)).unwrap();
       
       toast.success(`Successfully logged ${selected.length} maintenance task records!`);
       setMaintSelectedItems(new Set());
@@ -1006,33 +1006,41 @@ const handleSubmit = async () => {
 
   setIsSubmitting(true);
 
-    // 🔥 FIXED: Convert image to BASE64
-    const submissionData = await Promise.all(
-      selectedItemsArray.map(async (id) => {
-        const item = checklist.find((acc) => acc.task_id === id);
-        const imageDataArray = uploadedImages[id];
+    try {
+      // 🔥 FIXED: Convert image to BASE64
+      const submissionData = await Promise.all(
+        selectedItemsArray.map(async (id) => {
+          const item = checklist.find((acc) => acc.task_id === id);
+          const imageDataArray = uploadedImages[id];
 
-        let finalBase64Images = [];
+          let finalBase64Images = [];
 
-        if (imageDataArray && Array.isArray(imageDataArray)) {
-          finalBase64Images = await Promise.all(
-            imageDataArray.map(data => fileToBase64(data.file))
-          );
-        }
+          if (imageDataArray && Array.isArray(imageDataArray)) {
+            finalBase64Images = await Promise.all(
+              imageDataArray.map(data => fileToBase64(data.file))
+            );
+          }
 
-        return {
-          taskId: item.task_id,
-          status: additionalData[id] || "",
-          remarks: remarksData[id] || "",
-          images: finalBase64Images.length > 0 ? finalBase64Images : (item.image ? [item.image] : []),
-          submittedBy: username
-        };
-      })
-    );
+          return {
+            taskId: item.task_id,
+            status: additionalData[id] || "",
+            remarks: remarksData[id] || "",
+            images: finalBase64Images.length > 0 ? finalBase64Images : (item.image ? [item.image] : []),
+            submittedBy: username
+          };
+        })
+      );
 
-    console.log("Submission Data:", submissionData);
+      console.log("Submission Data:", submissionData);
 
-    await dispatch(updateChecklist(submissionData));
+      await dispatch(updateChecklist(submissionData)).unwrap();
+    } catch (error) {
+      // Keep the selection and entered data so the user can retry
+      console.error("Checklist submit failed:", error);
+      toast.error("Tasks were NOT submitted. Please check your internet and try again.");
+      setIsSubmitting(false);
+      return;
+    }
 
     setTimeout(() => {
       setIsSubmitting(false);
