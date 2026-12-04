@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import AdminLayout from "../../components/layout/AdminLayout.jsx"
 import { hasPageAccess, canAccessModule } from "../../utils/permissionUtils"
@@ -53,6 +53,7 @@ export default function AdminDashboard() {
   const [hasMoreData, setHasMoreData] = useState(true)
   const [allTasks, setAllTasks] = useState([])
   const [batchSize] = useState(2000)
+  const departmentRequestRef = useRef(0)
   const [departmentFilter, setDepartmentFilter] = useState("all")
   const [availableDepartments, setAvailableDepartments] = useState([])
 
@@ -1049,7 +1050,12 @@ useEffect(() => {
     return date.getTime() === tomorrow.getTime()
   }
 
-  const fetchDepartmentData = async (page = 1, append = false) => {
+  const fetchDepartmentData = async (page = 1, append = false, requestId) => {
+    // A fresh load (page 1) supersedes every earlier one; later pages keep their load's id
+    if (page === 1 && !append) departmentRequestRef.current += 1
+    const currentRequest = requestId ?? departmentRequestRef.current
+    const isStale = () => currentRequest !== departmentRequestRef.current
+
     try {
       if (page === 1) {
         setIsLoadingMore(true)
@@ -1071,6 +1077,8 @@ useEffect(() => {
         dateRange.startDate,
         dateRange.endDate
       )
+
+      if (isStale()) return
 
       if (!data || data.length === 0) {
         if (page === 1) {
@@ -1177,6 +1185,9 @@ useEffect(() => {
           uniqueStaff.push(username)
         }
       }
+
+      // Staff lookups above are async, so check again before writing state
+      if (isStale()) return
 
       setAvailableStaff(uniqueStaff)
 
@@ -1344,9 +1355,10 @@ useEffect(() => {
         setIsLoadingMore(false)
       } else {
         setCurrentPage(page)
-        fetchDepartmentData(page + 1, true)
+        fetchDepartmentData(page + 1, true, currentRequest)
       }
     } catch (error) {
+      if (isStale()) return
       console.error(`Error fetching ${dashboardType} data:`, error)
       setIsLoadingMore(false)
     }

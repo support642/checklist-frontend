@@ -186,6 +186,7 @@ const dashboardSlice = createSlice({
     completedRatingTwo: 0,
     completedRatingThreePlus: 0,
     completedOnTime: 0,
+    summaryRequestId: null,
     error: null,
     loading: false,
   },
@@ -203,6 +204,7 @@ const dashboardSlice = createSlice({
       state.completedRatingTwo = 0;
       state.completedRatingThreePlus = 0;
       state.completedOnTime = 0;
+      state.summaryRequestId = null;
       state.error = null;
       state.loading = false;
     },
@@ -308,11 +310,14 @@ const dashboardSlice = createSlice({
       .addCase(pendingOverdueInTable.fulfilled, (state, action) => {
         state.pendingOverdue = action.payload || 0;
       })
-      .addCase(fetchDashboardSummaryCounts.pending, (state) => {
+      .addCase(fetchDashboardSummaryCounts.pending, (state, action) => {
+        state.summaryRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchDashboardSummaryCounts.fulfilled, (state, action) => {
+        // Ignore late responses from older filter selections
+        if (action.meta.requestId !== state.summaryRequestId) return;
         state.loading = false;
         const data = action.payload || {};
         state.totalTask = data.totalTasks || 0;
@@ -329,6 +334,7 @@ const dashboardSlice = createSlice({
         state.completedOnTime = data.completedOnTime || 0;
       })
       .addCase(fetchDashboardSummaryCounts.rejected, (state, action) => {
+        if (action.meta.requestId !== state.summaryRequestId) return;
         state.loading = false;
         state.error = action.error?.message || 'Failed to fetch summary counts';
       });
