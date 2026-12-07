@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom"
 import { useState } from "react"
 import { Toaster } from "react-hot-toast"
+import VoiceDictation from "./components/VoiceDictation"
 import { useSelector } from "react-redux"
 import LoginPage from "./pages/LoginPage"
 import AdminDashboard from "./pages/admin/Dashboard"
@@ -132,6 +133,9 @@ function App() {
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       {/* ✅ Add Toaster for global notifications */}
       <Toaster position="top-center" reverseOrder={false} />
+
+      {/* Mic on every text box (logged-in users): speak Hindi or English to type */}
+      <VoiceDictation />
       
       {/* ✅ Realtime listener inside Router so useNavigate works */}
       <RealtimeLogoutListener />

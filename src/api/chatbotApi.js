@@ -103,6 +103,19 @@ export async function transcribeAudio(audioBlob) {
     return data?.data?.text || "";
 }
 
+// Mic on any text box: recorded audio -> text written as spoken
+// (Hindi in Devanagari, English in English)
+export async function dictateAudio(audioBlob) {
+    const response = await voiceFetch("/voice/dictate", {
+        method: "POST",
+        headers: { "Content-Type": audioBlob.type || "audio/webm" },
+        body: audioBlob
+    });
+
+    const data = await response.json();
+    return data?.data?.text || "";
+}
+
 // Assistant reply text -> spoken audio (Blob, mp3)
 export async function fetchSpeech(text) {
     const response = await voiceFetch("/voice/speak", {
