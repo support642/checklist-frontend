@@ -617,6 +617,7 @@ const ChatbotWidget = () => {
                     <form onSubmit={handleSendMessage} className="flex gap-2 p-3 border-t bg-white">
                         <input
                             ref={inputRef}
+                            data-no-dictation /* has its own mic button */
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
