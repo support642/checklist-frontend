@@ -22,7 +22,11 @@ import HistoryPage from "./pages/admin/HistoryPage"
 import TrainingVideoPage from "./pages/admin/TrainingVideoPage"
 import CalendarPage from "./pages/admin/CalendarPage"
 import HolidayManagementPage from "./pages/admin/HolidayManagementPage"
-import EquipmentHistory from "./pages/admin/EquipmentHistory"
+import EquipmentHistory from "./pages/maintenance/EquipmentHistoryTabs"
+import DailyMachineLog from "./pages/maintenance/DailyMachineLog"
+import BreakdownLog from "./pages/maintenance/BreakdownLog"
+import MaintenanceReports from "./pages/maintenance/MaintenanceReports"
+import MachineHealth from "./pages/maintenance/MachineHealth"
 import RealtimeLogoutListener from "./components/RealtimeLogoutListener"   // ✅ Added listener
 import { hasPageAccess, getDefaultDashboardRoute } from "./utils/permissionUtils"
 
@@ -530,6 +534,40 @@ function App() {
           element={
             <ProtectedRoute page="holiday_management">
               <HolidayManagementPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Maintenance routes */}
+        <Route
+          path="/maintenance/daily-log"
+          element={
+            <ProtectedRoute page="machine_log">
+              <AdminLayout><DailyMachineLog /></AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/maintenance/breakdowns"
+          element={
+            <ProtectedRoute page="breakdown_log">
+              <AdminLayout><BreakdownLog /></AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/maintenance/reports"
+          element={
+            <ProtectedRoute page="equipment_reports">
+              <AdminLayout><MaintenanceReports /></AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/maintenance/health"
+          element={
+            <ProtectedRoute page="equipment_reports">
+              <AdminLayout><MachineHealth /></AdminLayout>
             </ProtectedRoute>
           }
         />

@@ -109,6 +109,17 @@ export default function AdminLayout({ children, darkMode, toggleDarkMode }) {
             { name: "Holiday List", route: "/dashboard/holidays", page: "holiday_management", icon: CalendarCheck },
           ]
         },
+        {
+          title: "Maintenance",
+          key: "maintenance",
+          children: [
+            { name: "Equipment History", route: "/dashboard/equipment-history", page: "equipment_history", icon: ClipboardList },
+            { name: "Daily Machine Log", route: "/maintenance/daily-log", page: "machine_log", icon: CalendarCheck },
+            { name: "Breakdown Log", route: "/maintenance/breakdowns", page: "breakdown_log", icon: History },
+            { name: "Reports", route: "/maintenance/reports", page: "equipment_reports", icon: FileText },
+            { name: "Machine Health", route: "/maintenance/health", page: "equipment_reports", icon: CheckCircle2 },
+          ]
+        },
         ...(hasDocsAccess ? [{
           title: "Documentation & Subscription",
           key: "docs",
@@ -176,6 +187,7 @@ export default function AdminLayout({ children, darkMode, toggleDarkMode }) {
     return saved ? JSON.parse(saved) : {
       systems: true,
       checklist: true,
+      maintenance: false,
       docs: false,
       resource_manager: false,
       renewals: false,

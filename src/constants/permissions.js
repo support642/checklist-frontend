@@ -35,7 +35,11 @@ export const PAGE_PERMISSIONS = [
   "repair_setting",
   "working_date",
   "loan_foreclosure",
-  "loan_noc"
+  "loan_noc",
+  "equipment_history",
+  "machine_log",
+  "breakdown_log",
+  "equipment_reports"
 ];
 
 // Used by the manual View/Modify permission UI (super_admin only)
@@ -64,6 +68,10 @@ export const PAGE_PERMISSION_GROUPS = [
   { key: "working_date", label: "Working Date" },
   { key: "loan_foreclosure", label: "Loan Foreclosure" },
   { key: "loan_noc", label: "Loan NOC" },
+  { key: "equipment_history", label: "Equipment History" },
+  { key: "machine_log", label: "Daily Machine Log" },
+  { key: "breakdown_log", label: "Breakdown Log" },
+  { key: "equipment_reports", label: "Maintenance Reports & Health" },
 ];
 
 // Maps UI modules (checklist, maintenance, etc.) to system_access features
@@ -97,7 +105,11 @@ export const PAGE_SYSTEM_MAP = {
   "repair_pending_request": ["repair"],
   "repair_request_approval": ["repair"],
   "repair_setting": ["repair"],
-  "working_date": ["checklist"]
+  "working_date": ["checklist"],
+  "equipment_history": ["maintenance"],
+  "machine_log": ["maintenance"],
+  "breakdown_log": ["maintenance"],
+  "equipment_reports": ["maintenance"]
 };
 
 export const DOC_SYSTEMS = [
