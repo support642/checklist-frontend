@@ -113,6 +113,8 @@ export default function AdminLayout({ children, darkMode, toggleDarkMode }) {
           title: "Maintenance",
           key: "maintenance",
           children: [
+            { name: "Dashboard", route: "/maintenance/dashboard", page: "equipment_history", icon: LayoutDashboard },
+            { name: "Machines", route: "/maintenance/machines", page: "equipment_history", icon: Wrench },
             { name: "Equipment History", route: "/dashboard/equipment-history", page: "equipment_history", icon: ClipboardList },
             { name: "Daily Machine Log", route: "/maintenance/daily-log", page: "machine_log", icon: CalendarCheck },
             { name: "Breakdown Log", route: "/maintenance/breakdowns", page: "breakdown_log", icon: History },
