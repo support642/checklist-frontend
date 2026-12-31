@@ -116,6 +116,17 @@ export async function dictateAudio(audioBlob) {
     return data?.data?.text || "";
 }
 
+// Photo of a handwritten shift log (Blob) -> its data, for the user to review
+export async function scanLogPhoto(photo) {
+    const response = await voiceFetch("/scan/log-page", {
+        method: "POST",
+        headers: { "Content-Type": photo.type },
+        body: photo
+    });
+
+    return (await response.json()).data;
+}
+
 // Assistant reply text -> spoken audio (Blob, mp3)
 export async function fetchSpeech(text) {
     const response = await voiceFetch("/voice/speak", {

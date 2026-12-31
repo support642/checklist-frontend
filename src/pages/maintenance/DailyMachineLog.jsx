@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Plus, SlidersHorizontal } from "lucide-react";
+import { Plus, ScanLine, SlidersHorizontal } from "lucide-react";
 import * as api from "../../redux/api/equipmentOpsApi";
 import { hasModifyAccess } from "../../utils/permissionUtils";
+import LogPhotoScan from "./LogPhotoScan";
 import { DivisionTabs, Field, MachineSelect, Modal, PageHeader, Pager, Stat, Table, distinct, inputClass, isManager, localDate, plainButton, primaryButton } from "./shared";
 
 const emptyLog = () => ({
@@ -19,6 +20,7 @@ export default function DailyMachineLog() {
   const [form, setForm] = useState(null);
   const [limits, setLimits] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -65,6 +67,9 @@ export default function DailyMachineLog() {
           <button type="button" className={plainButton} onClick={() => openLimits(summary.find((m) => String(m.id) === filters.machine) || {})}>
             <SlidersHorizontal className="h-4 w-4" /> Machine limits
           </button>
+        )}
+        {canModify && (
+          <button type="button" className={plainButton} onClick={() => setScanning(true)}><ScanLine className="h-4 w-4" /> Scan / Upload</button>
         )}
         {canModify && (
           <button type="button" className={primaryButton} onClick={() => setForm(emptyLog())}><Plus className="h-4 w-4" /> Add entry</button>
@@ -128,6 +133,8 @@ export default function DailyMachineLog() {
         })}
       />
       <Pager page={filters.page} total={logs.total} pageSize={logs.pageSize} onPage={(page) => setFilters((f) => ({ ...f, page }))} />
+
+      {scanning && <LogPhotoScan onClose={() => setScanning(false)} />}
 
       {form && (
         <Modal title={form.id ? `Edit: ${form.equipment_name}` : "New daily log"} onClose={() => setForm(null)}>

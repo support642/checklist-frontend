@@ -35,9 +35,9 @@ export const Stat = ({ label, value, note }) => (
   </div>
 );
 
-export const Modal = ({ title, onClose, children }) => (
+export const Modal = ({ title, onClose, children, wide }) => (
   <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
-    <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-2xl">
+    <div className={`max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl ${wide ? "sm:max-w-6xl" : "sm:max-w-lg"}`}>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-bold text-gray-900">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 hover:bg-gray-100"><X className="h-5 w-5" /></button>
