@@ -23,6 +23,9 @@ import TrainingVideoPage from "./pages/admin/TrainingVideoPage"
 import CalendarPage from "./pages/admin/CalendarPage"
 import HolidayManagementPage from "./pages/admin/HolidayManagementPage"
 import EquipmentHistory from "./pages/maintenance/EquipmentHistoryTabs"
+import MaintenanceDashboard from "./pages/maintenance/MaintenanceDashboard"
+import Machines from "./pages/maintenance/Machines"
+import MachineDetail from "./pages/maintenance/MachineDetail"
 import DailyMachineLog from "./pages/maintenance/DailyMachineLog"
 import BreakdownLog from "./pages/maintenance/BreakdownLog"
 import MaintenanceReports from "./pages/maintenance/MaintenanceReports"
@@ -539,6 +542,30 @@ function App() {
         />
 
         {/* Maintenance routes */}
+        <Route
+          path="/maintenance/dashboard"
+          element={
+            <ProtectedRoute page="equipment_history">
+              <AdminLayout><MaintenanceDashboard /></AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/maintenance/machines"
+          element={
+            <ProtectedRoute page="equipment_history">
+              <AdminLayout><Machines /></AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/maintenance/machines/:id"
+          element={
+            <ProtectedRoute page="equipment_history">
+              <AdminLayout><MachineDetail /></AdminLayout>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/maintenance/daily-log"
           element={

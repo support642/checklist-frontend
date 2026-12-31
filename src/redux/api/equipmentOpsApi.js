@@ -6,7 +6,7 @@ const request = async (path, { method = "GET", query, body } = {}) => {
   const params = new URLSearchParams(Object.entries(query || {}).filter(([, v]) => v !== "" && v !== undefined && v !== "all"));
   const response = await authFetch(`${BASE}${path}${params.size ? `?${params}` : ""}`, {
     method,
-    body: body ? JSON.stringify(body) : undefined,
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.success) throw new Error(data.message || data.error || "Request failed.");
@@ -32,3 +32,14 @@ export const createRegisterRow = (body) => request("/register", { method: "POST"
 export const updateRegisterRow = (id, body) => request(`/register/${id}`, { method: "PUT", body });
 export const deleteRegisterRow = (id) => request(`/register/${id}`, { method: "DELETE" });
 export const importRegister = (rows, dryRun) => request("/register/import", { method: "POST", body: { rows, dryRun } });
+
+export const getDashboard = (query) => request("/dashboard", { query });
+export const getMachineList = () => request("/machine-pages");
+export const getMachineDetail = (id) => request(`/machine-pages/${id}`);
+export const updateMachine = (id, body) => request(`/machine-pages/${id}`, { method: "PUT", body });
+const fileBody = (file) => { const form = new FormData(); form.append("file", file); return form; };
+export const uploadMachineImage = (id, file) => request(`/machine-pages/${id}/image`, { method: "POST", body: fileBody(file) });
+export const addDocument = (id, file) => request(`/machine-pages/${id}/documents`, { method: "POST", body: fileBody(file) });
+export const removeDocument = (id, rowId) => request(`/machine-pages/${id}/documents/${rowId}`, { method: "DELETE" });
+export const addPurchase = (id, body) => request(`/machine-pages/${id}/purchases`, { method: "POST", body });
+export const removePurchase = (id, rowId) => request(`/machine-pages/${id}/purchases/${rowId}`, { method: "DELETE" });
