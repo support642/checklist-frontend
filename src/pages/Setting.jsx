@@ -3205,37 +3205,45 @@ const resetUserForm = () => {
                 </div>
 
                 {/* Desktop Table View */}
-                <table className="min-w-full divide-y divide-gray-200 hidden sm:table">
-                  <thead className="bg-gray-50 border-b border-gray-200">
+                <table className="hidden sm:table w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-sm [overflow-wrap:anywhere]">
+                  <colgroup>
+                    <col className="w-[18%]" />
+                    <col className="w-[22%]" />
+                    <col />
+                    <col className="w-[14%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-24" />
+                  </colgroup>
+                  <thead className="sticky top-0 z-20 bg-gray-50 shadow-sm">
                     <tr>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine Name</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine Area</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Part Name</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Division</th>
-                      <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                      <th scope="col" className="sticky left-0 z-10 bg-gray-50 border-r border-gray-200 px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine Name</th>
+                      <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine Area</th>
+                      <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Part Name</th>
+                      <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                      <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Division</th>
+                      <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody className="bg-white [&_td]:border-b [&_td]:border-gray-100">
                     {filteredMachines && filteredMachines.length > 0 ? (
                       filteredMachines.map((machine, index) => (
-                        <tr key={machine.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap">
+                        <tr key={machine.id} className="group hover:bg-gray-50 transition-colors">
+                          <td className="sticky left-0 z-10 border-r bg-white px-3 py-2 group-hover:bg-gray-50">
                             <span className="text-sm font-medium text-gray-900">{machine.machine_name || '—'}</span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span className="text-sm text-gray-600">{machine.machine_area || '—'}</span>
+                          <td className="px-3 py-2">
+                            <span className="block max-h-16 overflow-y-auto text-gray-600">{machine.machine_area || '—'}</span>
                           </td>
-                          <td className="px-6 py-4 max-w-[450px]">
+                          <td className="px-3 py-2">
                             <ChipsOverflow items={machine.part_name} title={machine.machine_name} />
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-3 py-2">
                             <span className="text-sm text-gray-600">{machine.machine_department || '—'}</span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-3 py-2">
                             <span className="text-sm text-gray-600">{machine.machine_division || '—'}</span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                          <td className="px-3 py-2 text-right text-sm font-medium">
                             {canModifySettings && (
                               <div className="flex justify-end gap-3 text-gray-400">
                                 <button 

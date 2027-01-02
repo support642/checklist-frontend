@@ -5,7 +5,7 @@ const BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/maintenance`;
 // =======================================================
 // 1️⃣ Fetch Pending Maintenance Tasks
 // =======================================================
-export const fetchMaintenanceDataSortByDate = async (page = 1, search = '', startDate = "", endDate = "", status = 'all', frequency = 'all', name = 'all', division = 'all', departmentFilter = 'all', unitFilter = 'all') => {
+export const fetchMaintenanceDataSortByDate = async (page = 1, search = '', startDate = "", endDate = "", status = 'all', frequency = 'all', name = 'all', division = 'all', departmentFilter = 'all', unitFilter = 'all', dashboardScope = false) => {
     const username = localStorage.getItem("user-name");
     const role = localStorage.getItem("role");
     const department = localStorage.getItem("department");
@@ -14,6 +14,7 @@ export const fetchMaintenanceDataSortByDate = async (page = 1, search = '', star
 
     let url = `${BASE_URL}?page=${page}&username=${username}&role=${role}&department=${department}&unit=${unit}&division=${divisionLocal}&search=${encodeURIComponent(search)}`;
 
+    if (dashboardScope) url += "&dashboardScope=true";
     if (startDate) url += `&startDate=${startDate}`;
     if (endDate) url += `&endDate=${endDate}`;
     if (status !== 'all') url += `&status=${status}`;
@@ -48,7 +49,7 @@ export const fetchMaintenanceDataSortByDate = async (page = 1, search = '', star
 // =======================================================
 // 2️⃣ Fetch Maintenance History
 // =======================================================
-export const fetchMaintenanceDataForHistory = async (page = 1, search = "", startDate = "", endDate = "", name = 'all', division = 'all', departmentFilter = 'all', approvalStatus = 'all', unitFilter = 'all', limit = 50, usePlannedDate = false) => {
+export const fetchMaintenanceDataForHistory = async (page = 1, search = "", startDate = "", endDate = "", name = 'all', division = 'all', departmentFilter = 'all', approvalStatus = 'all', unitFilter = 'all', limit = 50, usePlannedDate = false, dashboardScope = false) => {
     const username = localStorage.getItem("user-name");
     const role = localStorage.getItem("role");
     const department = localStorage.getItem("department");
@@ -57,6 +58,7 @@ export const fetchMaintenanceDataForHistory = async (page = 1, search = "", star
 
     let url = `${BASE_URL}/history?page=${page}&limit=${limit}&username=${username}&role=${role}&department=${department}&unit=${unit}&division=${divisionLocal}&search=${encodeURIComponent(search)}`;
 
+    if (dashboardScope) url += "&dashboardScope=true";
     if (startDate) url += `&startDate=${startDate}`;
     if (endDate) url += `&endDate=${endDate}`;
     if (name !== 'all') url += `&nameFilter=${encodeURIComponent(name)}`;

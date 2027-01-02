@@ -1,7 +1,7 @@
 "use client"
 import { useState, useEffect, useMemo } from "react"
 import { createPortal } from "react-dom"
-import { useSearchParams } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { Search, CheckCircle2, ChevronLeft, ChevronRight, X, Bell } from "lucide-react"
 import AdminLayout from "../../components/layout/AdminLayout"
 import { useDispatch, useSelector } from "react-redux"
@@ -33,20 +33,21 @@ const SearchableSelect = ({ value, onChange, options, placeholder, id }) => (
 );
 
 function HistoryPage() {
-  const [activeTab, setActiveTab] = useState("checklist") // 'checklist', 'delegation', or 'maintenance'
+  const kpi = useLocation().state?.maintenanceKpi
+  const [activeTab, setActiveTab] = useState(kpi ? "maintenance" : "checklist") // 'checklist', 'delegation', or 'maintenance'
   const [searchTerm, setSearchTerm] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [selectedMembers, setSelectedMembers] = useState([])
-  const [startDate, setStartDate] = useState("")
-  const [endDate, setEndDate] = useState("")
+  const [startDate, setStartDate] = useState(kpi?.from || "")
+  const [endDate, setEndDate] = useState(kpi?.to || "")
   const [userRole, setUserRole] = useState("")
   const [username, setUsername] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
-  const [divisionFilter, setDivisionFilter] = useState("all")
+  const [divisionFilter, setDivisionFilter] = useState(kpi?.division || "all")
   const [departmentFilter, setDepartmentFilter] = useState("all")
   const [nameFilter, setNameFilter] = useState("all")
-  const [approvalStatusFilter, setApprovalStatusFilter] = useState("pending") // 'all', 'pending', 'approved'
+  const [approvalStatusFilter, setApprovalStatusFilter] = useState(kpi ? "all" : "pending") // 'all', 'pending', 'approved'
   const ITEMS_PER_PAGE = 50
 
   // Admin approval states
@@ -136,6 +137,7 @@ function HistoryPage() {
   useEffect(() => {
     const filters = {
       page: maintCurrentPage,
+      usePlannedDate: !!kpi, dashboardScope: !!kpi,
       search: debouncedSearch,
       startDate,
       endDate,
@@ -346,7 +348,7 @@ function HistoryPage() {
         dispatch(checklistHistoryData(currentFilters))
       } else if (type === "maintenance") {
         setSelectedMaintenanceItems([])
-        dispatch(maintenanceHistoryData(currentFilters))
+        dispatch(maintenanceHistoryData({ ...currentFilters, usePlannedDate: !!kpi, dashboardScope: !!kpi }))
       } else {
         setSelectedDelegationItems([])
         dispatch(delegationDoneData(currentFilters))
@@ -611,7 +613,7 @@ function HistoryPage() {
         {/* Header - Compact */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-bold text-purple-700">Approval Pending</h1>
+            <h1 className="text-lg font-bold text-purple-700">{kpi && activeTab === "maintenance" ? "Completed Maintenance Tasks" : "Approval Pending"}</h1>
           </div>
         </div>
 

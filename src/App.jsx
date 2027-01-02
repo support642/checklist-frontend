@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Toaster } from "react-hot-toast"
 import VoiceDictation from "./components/VoiceDictation"
 import { useSelector } from "react-redux"
@@ -106,7 +106,7 @@ const ProtectedRoute = ({ children, page }) => {
     return <Navigate to={defaultRoute} replace />;
   }
 
-  return children
+  return <Fragment key={location.state?.maintenanceKpi ? location.key : "normal"}>{children}</Fragment>
 }
 
 // Layout wrapper for Doc Module components

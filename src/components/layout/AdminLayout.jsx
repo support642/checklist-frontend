@@ -604,6 +604,12 @@ export default function AdminLayout({ children, darkMode, toggleDarkMode }) {
           </div>
         </header>
         <main className="flex-1 overflow-y-auto p-4 md:p-6 bg-gradient-to-br from-blue-50 to-purple-50">
+          {location.state?.maintenanceKpi && (
+            <Link className="mb-3 inline-flex rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+              to={`/maintenance/dashboard?${new URLSearchParams({ period: location.state.maintenanceKpi.period, division: location.state.maintenanceKpi.division })}`}>
+              ← Return to Maintenance Dashboard
+            </Link>
+          )}
           {children}
 
           {/* Clean Minimal Footer Navigation */}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Download, FileText } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -31,8 +32,9 @@ const Chart = ({ title, data, x, y, color }) => (
 );
 
 export default function MaintenanceReports() {
+  const kpi = useLocation().state?.maintenanceKpi;
   const [filters, setFilters] = useState(() => ({
-    from: localDate(new Date(Date.now() - 29 * 86400000)), to: localDate(), division: "all", department: "all",
+    from: kpi?.from || localDate(new Date(Date.now() - 29 * 86400000)), to: kpi?.to || localDate(), division: kpi?.division || "all", department: "all",
   }));
   const [machines, setMachines] = useState([]);
   const [report, setReport] = useState(null);
@@ -108,6 +110,7 @@ export default function MaintenanceReports() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Failures" value={report?.summary.failures ?? 0} />
         <Stat label="Downtime" value={`${report?.summary.downtime_hours ?? 0} h`} />
+        {kpi && <Stat label="Total cost" value={money(Number(report?.summary.repair_cost || 0) + Number(report?.summary.spare_cost || 0))} note="Repairs and spares" />}
         <Stat label="Repair cost" value={money(report?.summary.repair_cost)} note="Approved tickets" />
         <Stat label="Spare cost" value={money(report?.summary.spare_cost)} note="From breakdown log" />
         <Stat label="Production loss" value={money(report?.summary.production_loss)} />

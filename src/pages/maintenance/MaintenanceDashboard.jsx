@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock, IndianRupee, Wrench } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -9,14 +9,14 @@ import { COLORS, Card, Empty, MachinePhoto, shortDate } from "./machineUi";
 
 const PERIODS = [["month", "This Month"], ["last_month", "Last Month"], ["quarter", "This Quarter"], ["year", "This Year"]];
 
-const Figure = ({ icon: Icon, tone, label, value }) => (
-  <div className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+const Figure = ({ to, state, icon: Icon, tone, label, value }) => (
+  <Link state={state} to={to} className="transition hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-500 active:bg-blue-50 flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
     <span className={`rounded-full p-2 ${tone}`}><Icon className="h-5 w-5" /></span>
     <div className="min-w-0">
       <p className="text-xs font-semibold uppercase text-gray-400">{label}</p>
       <p className="text-xl font-bold text-gray-900">{value}</p>
     </div>
-  </div>
+  </Link>
 );
 
 const Chart = ({ empty, message, children }) => (empty
@@ -24,8 +24,15 @@ const Chart = ({ empty, message, children }) => (empty
   : <div className="h-64"><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></div>);
 
 export default function MaintenanceDashboard() {
-  const [period, setPeriod] = useState("month");
-  const [division, setDivision] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const period = params.get("period") || "month";
+  const division = params.get("division") || "all";
+  const filters = { period, division };
+  const update = (patch) => setParams({ ...filters, ...patch }, { replace: true });
+  return <DashboardView key={params.toString()} {...filters} update={update} />;
+}
+
+function DashboardView({ period, division, update }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
@@ -39,27 +46,28 @@ export default function MaintenanceDashboard() {
   }, [period, division]);
 
   if (!data) return <Empty>{error || "Loading dashboard..."}</Empty>;
+  const state = { maintenanceKpi: { period, division, from: data.from, to: data.to } };
   const { cards, health } = data;
 
   return (
     <div className="space-y-4">
       <PageHeader title="Maintenance Dashboard" subtitle={`${shortDate(data.from)} to ${shortDate(data.to)}`}>
-        <select className={inputClass} aria-label="Division" value={division} onChange={(e) => setDivision(e.target.value)}>
+        <select className={inputClass} aria-label="Division" value={division} onChange={(e) => update({ division: e.target.value })}>
           <option value="all">All divisions</option>
           {data.divisions.map((d) => <option key={d}>{d}</option>)}
         </select>
-        <select className={inputClass} aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value)}>
+        <select className={inputClass} aria-label="Period" value={period} onChange={(e) => update({ period: e.target.value })}>
           {PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
-        <Figure icon={Wrench} tone="bg-blue-100 text-blue-600" label="Total machines" value={cards.machines} />
-        <Figure icon={CalendarDays} tone="bg-sky-100 text-sky-600" label="Maintenance tasks" value={cards.total} />
-        <Figure icon={CheckCircle2} tone="bg-green-100 text-green-600" label="Tasks complete" value={cards.complete} />
-        <Figure icon={Clock} tone="bg-amber-100 text-amber-600" label="Tasks pending" value={cards.pending} />
-        <Figure icon={AlertTriangle} tone="bg-red-100 text-red-600" label="Tasks overdue" value={cards.overdue} />
-        <Figure icon={IndianRupee} tone="bg-purple-100 text-purple-600" label="Total cost" value={money(cards.cost)} />
+        <Figure state={state} to={`/maintenance/machines?${new URLSearchParams({ division })}`} icon={Wrench} tone="bg-blue-100 text-blue-600" label="Total machines" value={cards.machines} />
+        <Figure state={state} to="/dashboard/equipment-history?tab=tasks" icon={CalendarDays} tone="bg-sky-100 text-sky-600" label="Maintenance tasks" value={cards.total} />
+        <Figure state={state} to="/dashboard/history?tab=maintenance" icon={CheckCircle2} tone="bg-green-100 text-green-600" label="Tasks complete" value={cards.complete} />
+        <Figure state={state} to="/dashboard/data/sales?view=maintenance&status=pending" icon={Clock} tone="bg-amber-100 text-amber-600" label="Tasks pending" value={cards.pending} />
+        <Figure state={state} to="/dashboard/data/sales?view=maintenance&status=overdue" icon={AlertTriangle} tone="bg-red-100 text-red-600" label="Tasks overdue" value={cards.overdue} />
+        <Figure state={state} to="/maintenance/reports" icon={IndianRupee} tone="bg-purple-100 text-purple-600" label="Total cost" value={money(cards.cost)} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">

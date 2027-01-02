@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { FileText, Plus } from "lucide-react";
 import * as api from "../../redux/api/equipmentOpsApi";
@@ -10,6 +10,9 @@ import { MachinePhoto, Pill, shortDate, statusTone } from "./machineUi";
 const PAGE = 50;
 
 export default function Machines() {
+  const { state } = useLocation();
+  const [params] = useSearchParams();
+  const division = params.get("division") || "all";
   const [machines, setMachines] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -20,17 +23,19 @@ export default function Machines() {
 
   const load = () => api.getMachineList().then((r) => setMachines(r.data)).catch((e) => { setError(e.message); toast.error(e.message); });
   useEffect(() => { load(); }, []);
-  useEffect(() => { setPage(1); }, [search, department, status]);
+  useEffect(() => { setPage(1); }, [search, department, status, division]);
 
   const q = search.trim().toLowerCase();
   const shown = (machines || []).filter((m) =>
+    (division === "all" || sameText(m.division, division)) &&
     (department === "all" || sameText(m.department, department)) &&
     (status === "all" || m.status === status) &&
     (!q || [m.equipment_name, m.equipment_id, m.division, ...m.parts].join(" ").toLowerCase().includes(q)));
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Machines" subtitle="Equipment master list">
+      <PageHeader title="Machines" subtitle={division === "all" ? "Equipment master list" : division}>
+        {division !== "all" && <Link className="text-blue-600" state={state} to="/maintenance/machines">All divisions</Link>}
         {isManager() && <button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add machine</button>}
       </PageHeader>
 

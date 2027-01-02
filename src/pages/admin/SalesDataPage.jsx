@@ -18,7 +18,7 @@ import {
 import { postChecklistAdminDoneAPI, sendEmailNotificationAPI } from "../../redux/api/checkListApi"
 import { sendMaintenanceNotificationAPI } from "../../redux/api/maintenanceApi"
 import { uniqueDoerNameData } from "../../redux/slice/assignTaskSlice";
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom"
 import { hasModifyAccess, canAccessModule } from "../../utils/permissionUtils";
 
 // Configuration object - Move all configurations here
@@ -38,6 +38,10 @@ const CONFIG = {
 }
 
 function AccountDataPage() {
+  const kpi = useLocation().state?.maintenanceKpi;
+  const dashboardFilters = useMemo(() => kpi ? {
+    startDate: kpi.from, endDate: kpi.to, dashboardScope: true
+  } : {}, [kpi]);
 
 
   const [accountData, setAccountData] = useState([])
@@ -45,13 +49,13 @@ function AccountDataPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [additionalData, setAdditionalData] = useState({})
   const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all") // Filter for Today/Overdue/Upcoming
+  const [statusFilter, setStatusFilter] = useState(kpi ? new URLSearchParams(window.location.search).get("status") : "all") // Filter for Today/Overdue/Upcoming
   const [frequencyFilter, setFrequencyFilter] = useState("all") // Filter for Frequency
   const [nameFilter, setNameFilter] = useState("all") // Filter for Name
   const [nameDropdownOpen, setNameDropdownOpen] = useState(false)
   const [nameSearchTerm, setNameSearchTerm] = useState("")
   const nameDropdownRef = useRef(null)
-  const [divisionFilter, setDivisionFilter] = useState("all")
+  const [divisionFilter, setDivisionFilter] = useState(kpi?.division || "all")
   const [divisionDropdownOpen, setDivisionDropdownOpen] = useState(false)
   const [divisionSearchTerm, setDivisionSearchTerm] = useState("")
   const divisionDropdownRef = useRef(null)
@@ -71,7 +75,7 @@ function AccountDataPage() {
   const [username, setUsername] = useState("")
   const [userDept, setUserDept] = useState("");
   const [isMobile, setIsMobile] = useState(false);
-  const [activeView, setActiveView] = useState('checklist');
+  const [activeView, setActiveView] = useState(kpi ? 'maintenance' : 'checklist');
 
   const { checklist, loading, history, hasMore, currentPage, uniqueDivisions, uniqueDepartments } = useSelector((state) => state.checkList);
   const { maintenance, loading: maintLoading, hasMore: maintHasMore, currentPage: maintCurrentPage } = useSelector((state) => state.maintenance);
@@ -148,7 +152,7 @@ function AccountDataPage() {
     if (activeView === 'checklist') {
       dispatch(checklistData(filters));
     } else {
-      dispatch(maintenanceData(filters));
+      dispatch(maintenanceData({ ...filters, ...dashboardFilters }));
     }
   }, [debouncedSearch, activeView, statusFilter, frequencyFilter, nameFilter, divisionFilter, departmentFilter, dispatch]);
 
@@ -193,6 +197,7 @@ function AccountDataPage() {
       const target = entries[0];
       if (target.isIntersecting && maintHasMore && !maintLoading) {
         dispatch(maintenanceData({
+          ...dashboardFilters,
           page: maintCurrentPage + 1,
           search: debouncedSearch,
           status: statusFilter,
@@ -565,12 +570,13 @@ function AccountDataPage() {
 
   const filteredMaintenanceData = useMemo(() => {
     if (!maintenance) return [];
+    if (kpi) return maintenance;
     return maintenance.filter(item => {
       const status = getTaskStatus(item);
       if (statusFilter === 'all') return status !== 'leave' && status !== 'inactive';
       return status === statusFilter;
     });
-  }, [maintenance, statusFilter]);
+  }, [maintenance, statusFilter, kpi]);
 
   // Filter options are now fetched from the backend on mount and stored in Redux
 
@@ -889,7 +895,7 @@ function AccountDataPage() {
       
       // Refresh maintenance list
       setTimeout(() => {
-        dispatch(maintenanceData({ page: 1, search: debouncedSearch }));
+        dispatch(maintenanceData({ page: 1, search: debouncedSearch, status: statusFilter, division: divisionFilter, frequency: frequencyFilter, name: nameFilter, departmentFilter, ...dashboardFilters }));
       }, 1000);
 
     } catch (e) {
@@ -1084,6 +1090,7 @@ const handleSubmit = async () => {
         await dispatch(bulkDeleteMaintenance({ ids: selected, role: userRole })).unwrap();
         setMaintSelectedItems(new Set());
         dispatch(maintenanceData({
+          ...dashboardFilters,
           page: 1,
           search: debouncedSearch,
           status: statusFilter,
@@ -1147,6 +1154,7 @@ const handleSubmit = async () => {
         await dispatch(bulkLeaveMaintenance(selected)).unwrap();
         setMaintSelectedItems(new Set());
         dispatch(maintenanceData({
+          ...dashboardFilters,
           page: 1,
           search: debouncedSearch,
           status: statusFilter,
@@ -1210,6 +1218,7 @@ const handleSubmit = async () => {
         await dispatch(approveActivationMaintenance(selected)).unwrap();
         setMaintSelectedItems(new Set());
         dispatch(maintenanceData({
+          ...dashboardFilters,
           page: 1,
           search: debouncedSearch,
           status: statusFilter,
@@ -1246,6 +1255,7 @@ const handleSubmit = async () => {
   return (
     <AdminLayout>
       <div className="flex flex-col gap-2">
+        {kpi && activeView === "maintenance" && <p className="text-sm text-gray-600">Planned dates {kpi.from} to {kpi.to}</p>}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           {/* Main Title hidden on mobile to prioritize card header */}
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-purple-700 hidden sm:block">
@@ -1471,6 +1481,7 @@ const handleSubmit = async () => {
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 border border-purple-200 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm bg-white w-full sm:w-auto shadow-sm">
                 <option value="all">All Tasks</option>
                 <option value="today">Today</option>
+                {kpi && activeView === "maintenance" && <option value="pending">Pending (today and upcoming)</option>}
                 <option value="overdue">Overdue</option>
                 <option value="upcoming">Upcoming</option>
                 <option value="leave">Leave</option>
