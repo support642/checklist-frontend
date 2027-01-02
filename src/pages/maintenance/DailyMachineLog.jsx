@@ -13,6 +13,8 @@ const emptyLog = () => ({
 
 export default function DailyMachineLog() {
   const canModify = hasModifyAccess("machine_log");
+  // Scanning a handwritten page is for the employees who write the logs, not for admins.
+  const canScan = canModify && !isManager();
   const [summary, setSummary] = useState([]);
   const [logs, setLogs] = useState({ data: [], total: 0, pageSize: 50 });
   const [filters, setFilters] = useState({ division: "all", machine: "all", from: "", to: "", page: 1 });
@@ -68,7 +70,7 @@ export default function DailyMachineLog() {
             <SlidersHorizontal className="h-4 w-4" /> Machine limits
           </button>
         )}
-        {canModify && (
+        {canScan && (
           <button type="button" className={plainButton} onClick={() => setScanning(true)}><ScanLine className="h-4 w-4" /> Scan / Upload</button>
         )}
         {canModify && (
